@@ -3,17 +3,25 @@
  *
  * - parseProspectCSV: tolerant parser. Expects header row, falls back to
  *   positional fields if no recognized headers. Returns Lead[] for paste mode.
- * - exportResultsCSV: 12-column export Phase 4 will wire to a download button.
+ * - exportResultsCSV: 16-column export, grouped by purpose:
  *
- * Note: exports now ship 3-variant openers per lead. The legacy `email_body`
- * column is preserved for back-compat (Salesforce/HubSpot mappings) and
- * three new columns — `email_direct`, `email_story`, `email_question` —
- * are appended with each variant body when available.
+ *     Identity   lead_id, name, role, company, company_domain
+ *     Signal     signal_type, signal_title, signal_summary, signal_date
+ *     Source     source_url, source_title
+ *     Quality    confidence
+ *     Drafts     email_direct, email_story, email_question
+ *     Receipts   cited_claims (JSON array of {text, source_url, source_title})
+ *
+ * The legacy `email_body` column was removed — `email_direct` carries the
+ * primary opener (variants[0] === email by contract). Cited claims are
+ * deduplicated across variants so the receipts column captures every
+ * fact the agent backed up with a source.
  *
  * Manual parsing — no library. Handles quoted fields and "" escaping.
  */
 
-import type { Lead, ResearchResult } from "@/lib/types";
+import type { Citation, EmailDraft, ResearchResult } from "@/lib/types";
+import type { Lead } from "@/lib/types";
 
 // ---------------------------------------------------------------------------
 // parseProspectCSV
@@ -101,54 +109,113 @@ export function parseProspectCSV(text: string): Lead[] {
 // ---------------------------------------------------------------------------
 
 /**
- * Exports research results as a 12-column CSV string (no download — Phase 4
- * wires that). Columns:
- *   name, role, company, signal_type, signal_summary, source_url,
- *   source_title, email_body, confidence, email_direct, email_story,
- *   email_question
+ * Exports research results as a 16-column CSV string. One row per lead.
  *
- * Back-compat: `email_body` stays populated from the primary `result.email.body`
- * even when `result.variants` is absent — existing Salesforce/HubSpot field
- * mappings keep working. The three variant columns are blank when variants
- * are missing.
+ * Columns are grouped so a sales-ops user can read them top-to-bottom:
+ *   Identity   lead_id, name, role, company, company_domain
+ *   Signal     signal_type, signal_title, signal_summary, signal_date
+ *   Source     source_url, source_title
+ *   Quality    confidence
+ *   Drafts     email_direct, email_story, email_question
+ *   Receipts   cited_claims (JSON: [{text, source_url, source_title, published_at}])
+ *
+ * Variant bodies fall back to the primary draft when a specific angle is
+ * missing — keeps every cell useful even on partial generations. Cited
+ * claims are deduplicated across all variants by their `text` so the
+ * receipts column captures every distinct fact the agent backed up.
  */
 export function exportResultsCSV(results: ResearchResult[]): string {
   const header = [
+    // Identity
+    "lead_id",
     "name",
     "role",
     "company",
+    "company_domain",
+    // Signal
     "signal_type",
+    "signal_title",
     "signal_summary",
+    "signal_date",
+    // Source
     "source_url",
     "source_title",
-    "email_body",
+    // Quality
     "confidence",
+    // Drafts
     "email_direct",
     "email_story",
     "email_question",
+    // Receipts
+    "cited_claims",
   ];
   const lines: string[] = [header.map(csvEscape).join(",")];
+
   for (const r of results) {
+    const primary = r.email;
     const variants = r.variants;
-    const variantBody = (kind: "direct" | "story" | "question"): string =>
-      variants?.find((v) => v.variant === kind)?.body ?? "";
+    const bodyFor = (kind: "direct" | "story" | "question"): string => {
+      const match = variants?.find((v) => v.variant === kind);
+      if (match) return match.body;
+      // No matching variant — fall back to the primary draft so the cell is
+      // never empty when at least one draft exists.
+      return primary?.body ?? "";
+    };
+
     const row = [
+      // Identity
+      r.lead.id,
       r.lead.name ?? "",
       r.lead.role ?? "",
       r.lead.company,
+      r.lead.companyDomain ?? "",
+      // Signal
       r.signal?.type ?? "",
+      r.signal?.title ?? "",
       r.signal?.summary ?? "",
+      r.signal?.publishedAt ?? "",
+      // Source
       r.signal?.sourceUrl ?? "",
       r.signal?.sourceTitle ?? "",
-      r.email?.body ?? "",
-      r.email?.confidence ?? "",
-      variantBody("direct"),
-      variantBody("story"),
-      variantBody("question"),
+      // Quality
+      primary?.confidence ?? "",
+      // Drafts
+      bodyFor("direct"),
+      bodyFor("story"),
+      bodyFor("question"),
+      // Receipts
+      serializeClaims(variants ?? (primary ? [primary] : [])),
     ];
     lines.push(row.map(csvEscape).join(","));
   }
   return lines.join("\n");
+}
+
+/**
+ * Collects every distinct citation across the given drafts, deduplicating by
+ * `text`, and serializes to a compact JSON string suitable for a CSV cell.
+ * Returns an empty string when there are no claims at all.
+ */
+function serializeClaims(drafts: EmailDraft[]): string {
+  const seen = new Set<string>();
+  const out: Array<Pick<Citation, "text" | "sourceUrl" | "sourceTitle"> & {
+    publishedAt?: string;
+  }> = [];
+  for (const d of drafts) {
+    if (!d.claims) continue;
+    for (const c of d.claims) {
+      const key = c.text.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        text: c.text,
+        sourceUrl: c.sourceUrl,
+        sourceTitle: c.sourceTitle,
+        ...(c.publishedAt ? { publishedAt: c.publishedAt } : {}),
+      });
+    }
+  }
+  return out.length === 0 ? "" : JSON.stringify(out);
 }
 
 // ---------------------------------------------------------------------------

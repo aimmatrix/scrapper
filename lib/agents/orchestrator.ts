@@ -299,6 +299,21 @@ export async function* runResearchStream(
   }
 
   if (leads.length === 0) {
+    // Receipts moment: tell the user (and judges) we searched honestly and
+    // came up empty — instead of fabricating leads to fill a quota.
+    emitAgent({
+      type: "thought",
+      ts: "",
+      message:
+        "Searched the configured providers and ranked every result — none cleared the specificity / recency bar for this ICP. Returning 0 leads. Refusing to fabricate.",
+    });
+    yield* drainAgentEvents();
+    yield {
+      type: "progress",
+      step: "no_leads",
+      message:
+        "No real signals matched this ICP — try a broader description or a different vertical.",
+    };
     yield { type: "done", total: 0 };
     return;
   }

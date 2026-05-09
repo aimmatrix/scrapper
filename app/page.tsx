@@ -117,7 +117,9 @@ export default function HomePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `scrapper-results-${new Date().toISOString().slice(0, 10)}.csv`;
+    // ISO timestamp -> "20260509-1630" so multiple exports same day don't collide
+    const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 13);
+    link.download = `scrapper-${stamp}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
