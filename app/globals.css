@@ -1,0 +1,132 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Warm paper palette — feels like a Moleskine, not a hospital chart */
+  --background: #f7f4ec;
+  --surface: #ffffff;
+  --foreground: #1c1917;
+  --ink-soft: #44403c;
+  --ink-mute: #78716c;
+  --rule: #e7e2d6;
+
+  --brand-50: #eef2ff;
+  --brand-100: #e0e7ff;
+  --brand-200: #c7d2fe;
+  --brand-300: #a5b4fc;
+  --brand-400: #818cf8;
+  --brand-500: #6366f1;
+  --brand-600: #4f46e5;
+  --brand-700: #4338ca;
+  --brand-800: #3730a3;
+  --brand-900: #312e81;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-feature-settings: "cv11", "ss01", "cv02";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer utilities {
+  .bg-paper {
+    background-color: var(--background);
+  }
+  .bg-surface {
+    background-color: var(--surface);
+  }
+  .bg-ink {
+    background-color: var(--foreground);
+  }
+  .hover\:bg-ink-soft:hover {
+    background-color: var(--ink-soft);
+  }
+  .text-ink {
+    color: var(--foreground);
+  }
+  .text-ink-soft {
+    color: var(--ink-soft);
+  }
+  .text-ink-mute {
+    color: var(--ink-mute);
+  }
+  .text-paper {
+    color: var(--background);
+  }
+  .border-rule {
+    border-color: var(--rule);
+  }
+  .focus\:ring-offset-surface:focus {
+    --tw-ring-offset-color: var(--surface);
+  }
+  .bg-brand-mesh {
+    /* Subtle warm wash — no saturation, no glow */
+    background-image:
+      radial-gradient(ellipse 70% 50% at 25% 0%, #ece6d5 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 100%, #ede4d0 0%, transparent 55%);
+  }
+  /* The email cell — reads like a Post-it on the desk */
+  .letter-card {
+    background-color: #fffdf6;
+    border: 1px solid #ece4cf;
+    box-shadow: 0 1px 0 rgba(28, 25, 23, 0.04);
+  }
+
+  /* Live indicator dot — emerald with a subtle 16% halo ring */
+  .live-dot {
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 9999px;
+    background-color: rgb(16 185 129);
+    box-shadow: 0 0 0 3px rgb(16 185 129 / 0.16);
+  }
+
+  /* Inline citation underline — subtle dotted hint */
+  .cited-claim {
+    cursor: help;
+    border-bottom: 1.5px dotted var(--brand-300, #a5b4fc);
+    padding-bottom: 0.5px;
+    transition: border-color 120ms ease-out, background-color 120ms ease-out;
+  }
+
+  .cited-claim:hover,
+  .cited-claim:focus-visible {
+    border-bottom-color: var(--brand-500, #6366f1);
+    background-color: rgba(199, 210, 254, 0.20);
+    outline: none;
+  }
+
+  /* Popover container — positioned above trigger, centered */
+  .popover-card {
+    position: absolute;
+    z-index: 30;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 14rem;
+    max-width: 22rem;
+  }
+}
+
+/* Timeline vertical rail — sits 0.875rem from left edge */
+.timeline-rail {
+  position: relative;
+}
+
+.timeline-rail::before {
+  content: "";
+  position: absolute;
+  left: 0.875rem;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: var(--rule);
+}
